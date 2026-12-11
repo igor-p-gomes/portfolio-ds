@@ -30,10 +30,11 @@
     selected=key;
   }
   const copy = {
+    invalid:['Do not read out','The assignment ratio does not match the design. Reconcile eligibility, assignment and exposure logs before interpreting either metric.','Não interpretar','A proporção de alocação não bate com o desenho. Reconcilie os logs de elegibilidade, alocação e exposição antes de interpretar as métricas.'],
     ready:['Roll out gradually','The plausible purchase lift clears the business minimum, and the refund upper bound stays inside tolerance. Widen exposure in stages and monitor both metrics.','Avançar em etapas','O limite inferior para compras supera o ganho mínimo e o limite superior de reembolsos fica dentro da tolerância. Amplie a exposição em etapas e monitore as duas métricas.'],
     small:['Inconclusive. Do not ship yet','At least one launch criterion remains uncertain. Do not treat uncertainty as proof of no effect or extend the test just to chase significance.','Inconclusivo. Ainda não lançar','Ainda há incerteza em pelo menos um critério de lançamento. Não confunda incerteza com ausência de efeito nem estenda o teste só para obter significância.'],
     noLift:['Do not roll out','Even the upper end of the purchase interval fails to exceed the minimum worthwhile lift. Redesign the variant before trying again.','Não lançar','Nem o limite superior do intervalo para compras supera o ganho mínimo relevante. Redesenhe a variante antes de tentar novamente.'],
-    risk:['Hold the rollout','Purchases improve, but even the lower end of the refund interval exceeds tolerance. Diagnose why refunds rose before redesigning the variant.','Segurar o lançamento','As compras sobem, mas até o limite inferior do intervalo de reembolsos supera a tolerância. Investigue por que os reembolsos aumentaram antes de redesenhar a variante.']
+    risk:['Hold the rollout','Even the lower end of the refund interval exceeds tolerance. Diagnose why refunds rose before redesigning the variant.','Segurar o lançamento','Até o limite inferior do intervalo de reembolsos supera a tolerância. Investigue por que os reembolsos aumentaram antes de redesenhar a variante.']
   };
   function render(){
     const pt=document.documentElement.lang.startsWith('pt');
@@ -44,7 +45,18 @@
     const sample=Number(readN.value);
     const input={n:sample,purchase:[Math.round(sample*.10),Math.round(sample*(.10+Number(readP.value)/100))],
       refund:[Math.round(sample*.03),Math.round(sample*(.03+Number(readR.value)/100))]};
-    const {p,r,n,action}=evaluate(input);
+    const {p,r,n,action:effectAction}=evaluate(input);
+    const fault=$('xd-srm')?.checked;
+    const cAssigned=Math.round(n*(fault?1.2:1)),tAssigned=2*n-cAssigned;
+    const srm=window.portfolioExperimentAssignment(cAssigned,tAssigned);
+    const action=srm?.flag?'invalid':effectAction;
+    const msg=$('xd-srm-detail');
+    if(msg){
+      msg.hidden=!fault;
+      msg.textContent=fault?(pt?'Log de alocação: ':'Assignment log: ')+cAssigned.toLocaleString(locale)+' / '+tAssigned.toLocaleString(locale)+' · χ² = '+srm.chi2.toLocaleString(locale,{maximumFractionDigits:1})+' · p < 0.001':'';
+      document.querySelector('.exp-dash').dataset.valid=String(!srm?.flag);
+      document.querySelector('.exp-results').inert=!!srm?.flag;
+    }
     $('read-n-out').textContent=sample.toLocaleString(locale);
     $('read-p-out').textContent=pp(Number(readP.value)/100);
     $('read-r-out').textContent=pp(Number(readR.value)/100);
@@ -69,13 +81,14 @@
     }
     $('exp-verdict').textContent=copy[action][pc];
     $('exp-reason').textContent=copy[action][pc+1];
-    $('exp-purchase-bound').textContent=pp(p.low);
-    $('exp-refund-bound').textContent=pp(r.upper);
+    $('exp-purchase-bound').textContent=srm?.flag?'—':pp(p.low);
+    $('exp-refund-bound').textContent=srm?.flag?'—':pp(r.upper);
     $('exp-verdict').closest('.exp-recommend').dataset.state=action;
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===selected)));
   }
   buttons.forEach(b=>b.addEventListener('click',()=>{usePreset(b.dataset.scenario);render();}));
   [readN,readP,readR].forEach(el=>el.addEventListener('input',()=>{selected=null;render();}));
+  $('xd-srm')?.addEventListener('change',render);
   document.addEventListener('portfolio-language',render);
   render();
 })();
