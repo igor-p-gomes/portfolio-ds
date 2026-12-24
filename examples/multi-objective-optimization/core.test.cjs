@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const {dominates,frontier,hypervolume,gd,epsilon,best}=require('./optimization-core.js');
+const p=(x,y)=>({xy:[x,y]});
+assert(dominates([1,2],[1,3]));assert(!dominates([1,2],[1,2]));assert(!dominates([1,3],[2,2]));
+assert.deepEqual(frontier([p(1,7),p(4,4),p(7,1),p(8,8)]),[p(1,7),p(4,4),p(7,1)]);
+assert.equal(hypervolume([p(2,7),p(7,2)]),39);
+assert.equal(hypervolume([p(2,7),p(2,7),p(8,8)]),24);
+assert.equal(gd([p(1,2)],[p(4,6)]),5);assert.equal(epsilon([p(2,3)],[p(1,1)]),2);
+assert.deepEqual(best([p(1,8),p(8,1)],.9),p(1,8));
+console.log('Pareto, hypervolume, distances, epsilon and scalarization tests passed');
